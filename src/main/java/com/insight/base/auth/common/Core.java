@@ -15,6 +15,7 @@ import com.insight.utils.pojo.user.User;
 import com.insight.utils.pojo.wechat.WechatUser;
 import com.insight.utils.redis.HashOps;
 import com.insight.utils.redis.KeyOps;
+import com.insight.utils.redis.SetOps;
 import com.insight.utils.redis.StringOps;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -219,7 +220,8 @@ public class Core {
         }
 
         // 验证设备ID绑定是否匹配
-        if (app.getSigninOne() && Util.isNotEmpty(deviceId) && !"Unknown".equals(deviceId)) {
+        var passList = SetOps.members("Config:PassDevice");
+        if (app.getSigninOne() && Util.isNotEmpty(deviceId) && !"Unknown".equals(deviceId) && !passList.contains(deviceId)) {
             var binding = mapper.bindingUser(key.getUserId(), deviceId);
             if (Util.isNotEmpty(binding)) {
                 if (binding.stream().noneMatch(i -> i.userEquals(key.getUserId(), deviceId))) {
