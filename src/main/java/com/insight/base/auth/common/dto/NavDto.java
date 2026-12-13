@@ -64,7 +64,7 @@ public class NavDto extends BaseXo {
     }
 
     public Integer getType() {
-        return type;
+        return type == null ? 0 : type;
     }
 
     public void setType(Integer type) {

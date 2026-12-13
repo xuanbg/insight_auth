@@ -270,6 +270,8 @@ public class AuthServiceImpl implements AuthService {
             throw new BusinessException("微信授权已过期，请重新登录");
         }
 
+        KeyOps.delete("Wechat:" + unionId);
+
         var userId = core.getUserId(unionId);
         var user = core.getUser(userId);
         var key = "User:" + userId;
@@ -381,6 +383,10 @@ public class AuthServiceImpl implements AuthService {
     public Reply getToken(LoginDto login, TokenKey key) {
         if (KeyOps.hasKey(key.getKey())) {
             var token = StringOps.get(key.getKey(), TokenData.class);
+            if (token == null) {
+                throw new BusinessException(421, "无效凭证");
+            }
+
             if (!token.verify(key.getSecret())) {
                 throw new BusinessException(421, "无效凭证");
             }
