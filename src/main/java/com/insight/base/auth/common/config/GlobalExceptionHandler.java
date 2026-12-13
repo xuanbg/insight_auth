@@ -5,7 +5,6 @@ import com.insight.utils.ReplyHelper;
 import com.insight.utils.pojo.base.BusinessException;
 import com.insight.utils.pojo.base.Reply;
 import feign.FeignException;
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.UnexpectedTypeException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -20,7 +19,6 @@ import org.springframework.http.server.ServerHttpRequest;
 import org.springframework.http.server.ServerHttpResponse;
 import org.springframework.jdbc.BadSqlGrammarException;
 import org.springframework.validation.BindException;
-import org.springframework.validation.FieldError;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -37,7 +35,6 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyAdvice;
 import java.sql.SQLIntegrityConstraintViolationException;
 import java.sql.SQLSyntaxErrorException;
 import java.time.format.DateTimeParseException;
-import java.util.Objects;
 
 /**
  * @author 宣炳刚
@@ -58,7 +55,7 @@ public class GlobalExceptionHandler implements ResponseBodyAdvice<Object> {
      */
     @ExceptionHandler(BusinessException.class)
     public Reply handleBusinessException(BusinessException ex) {
-        String msg = ex.getMessage();
+        var msg = ex.getMessage();
         logger(LogLevel.INFO, "业务发生异常, " + msg);
 
         return ReplyHelper.fail(ex.getCode(), msg);
@@ -72,7 +69,7 @@ public class GlobalExceptionHandler implements ResponseBodyAdvice<Object> {
      */
     @ExceptionHandler(MissingServletRequestParameterException.class)
     public Reply handleMissingServletRequestParameterException(MissingServletRequestParameterException ex) {
-        String msg = "缺少请求参数, " + ex.getParameterName();
+        var msg = "缺少请求参数, " + ex.getParameterName();
         logger(LogLevel.WARN, msg);
 
         return ReplyHelper.invalidParam(msg);
@@ -86,7 +83,7 @@ public class GlobalExceptionHandler implements ResponseBodyAdvice<Object> {
      */
     @ExceptionHandler(IllegalArgumentException.class)
     public Reply handleIllegalArgumentException(IllegalArgumentException ex) {
-        String msg = "不合法的参数, " + ex.getMessage();
+        var msg = "不合法的参数, " + ex.getMessage();
         logger(LogLevel.WARN, msg);
 
         return ReplyHelper.invalidParam(msg);
@@ -100,7 +97,7 @@ public class GlobalExceptionHandler implements ResponseBodyAdvice<Object> {
      */
     @ExceptionHandler(ServletRequestBindingException.class)
     public Reply handleServletRequestBindingException(ServletRequestBindingException ex) {
-        String msg = "参数绑定错误, " + ex.getMessage();
+        var msg = "参数绑定错误, " + ex.getMessage();
         logger(LogLevel.WARN, msg);
 
         return ReplyHelper.invalidParam(msg);
@@ -114,7 +111,7 @@ public class GlobalExceptionHandler implements ResponseBodyAdvice<Object> {
      */
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public Reply handleHttpMessageNotReadableException(HttpMessageNotReadableException ex) {
-        String msg = "参数解析失败, " + ex.getMessage();
+        var msg = "参数解析失败, " + ex.getMessage();
         logger(LogLevel.WARN, msg);
 
         return ReplyHelper.invalidParam(msg);
@@ -128,16 +125,16 @@ public class GlobalExceptionHandler implements ResponseBodyAdvice<Object> {
      */
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public Reply handleMethodArgumentNotValidException(MethodArgumentNotValidException ex) {
-        FieldError error = ex.getBindingResult().getFieldError();
+        var error = ex.getBindingResult().getFieldError();
         if (error == null) {
-            String msg = "参数解析失败, " + ex.getMessage();
+            var msg = "参数解析失败, " + ex.getMessage();
             logger(LogLevel.WARN, msg);
 
             return ReplyHelper.invalidParam("参数解析失败");
         }
 
-        String parameter = error.getField();
-        String msg = "参数绑定失败, " + parameter;
+        var parameter = error.getField();
+        var msg = "参数绑定失败, " + parameter;
         logger(LogLevel.WARN, msg);
 
         return ReplyHelper.invalidParam(msg);
@@ -151,16 +148,16 @@ public class GlobalExceptionHandler implements ResponseBodyAdvice<Object> {
      */
     @ExceptionHandler(BindException.class)
     public Reply handleBindException(BindException ex) {
-        FieldError error = ex.getBindingResult().getFieldError();
+        var error = ex.getBindingResult().getFieldError();
         if (error == null) {
-            String msg = "参数绑定失败, " + ex.getMessage();
+            var msg = "参数绑定失败, " + ex.getMessage();
             logger(LogLevel.WARN, msg);
 
             return ReplyHelper.invalidParam("参数绑定失败");
         }
 
-        String parameter = error.getField();
-        String msg = "参数绑定失败, " + parameter;
+        var parameter = error.getField();
+        var msg = "参数绑定失败, " + parameter;
         logger(LogLevel.WARN, msg);
 
         return ReplyHelper.invalidParam(msg);
@@ -174,7 +171,7 @@ public class GlobalExceptionHandler implements ResponseBodyAdvice<Object> {
      */
     @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
     public Reply handleHttpMediaTypeNotSupportedException(HttpMediaTypeNotSupportedException ex) {
-        String msg = "不支持当前媒体类型, " + ex.getMessage();
+        var msg = "不支持当前媒体类型, " + ex.getMessage();
         logger(LogLevel.WARN, msg);
 
         return ReplyHelper.invalidParam(msg);
@@ -188,7 +185,7 @@ public class GlobalExceptionHandler implements ResponseBodyAdvice<Object> {
      */
     @ExceptionHandler(UnexpectedTypeException.class)
     public Reply handleUnexpectedTypeException(UnexpectedTypeException ex) {
-        String msg = "参数类型不匹配, " + ex.getMessage();
+        var msg = "参数类型不匹配, " + ex.getMessage();
         logger(LogLevel.WARN, msg);
 
         return ReplyHelper.invalidParam(msg);
@@ -202,9 +199,10 @@ public class GlobalExceptionHandler implements ResponseBodyAdvice<Object> {
      */
     @ExceptionHandler(FeignException.class)
     public Reply handleFeignException(FeignException ex) {
-        String msg = "服务调用异常, " + ex.getMessage();
-        String requestId = logger(LogLevel.ERROR, msg);
+        var msg = "服务调用异常, " + ex.getMessage();
+        var requestId = logger(LogLevel.ERROR, msg);
 
+        printStack(requestId, ex);
         return ReplyHelper.error(requestId);
     }
 
@@ -216,9 +214,10 @@ public class GlobalExceptionHandler implements ResponseBodyAdvice<Object> {
      */
     @ExceptionHandler(DataIntegrityViolationException.class)
     public Reply handleDataIntegrityViolationException(DataIntegrityViolationException ex) {
-        String msg = "数据库操作异常, " + ex.getCause().getMessage();
-        String requestId = logger(LogLevel.ERROR, msg);
+        var msg = "数据库操作异常, " + causeMessage(ex);
+        var requestId = logger(LogLevel.ERROR, msg);
 
+        printStack(requestId, ex);
         return ReplyHelper.error(requestId);
     }
 
@@ -230,9 +229,10 @@ public class GlobalExceptionHandler implements ResponseBodyAdvice<Object> {
      */
     @ExceptionHandler(BadSqlGrammarException.class)
     public Reply handleBadSqlGrammarException(BadSqlGrammarException ex) {
-        String msg = "数据库操作异常, " + ex.getCause().getMessage();
-        String requestId = logger(LogLevel.ERROR, msg);
+        var msg = "数据库操作异常, " + causeMessage(ex);
+        var requestId = logger(LogLevel.ERROR, msg);
 
+        printStack(requestId, ex);
         return ReplyHelper.error(requestId);
     }
 
@@ -244,9 +244,10 @@ public class GlobalExceptionHandler implements ResponseBodyAdvice<Object> {
      */
     @ExceptionHandler(SQLIntegrityConstraintViolationException.class)
     public Reply handleSqlIntegrityConstraintViolationException(SQLIntegrityConstraintViolationException ex) {
-        String msg = "数据库操作异常, " + ex.getCause().getMessage();
-        String requestId = logger(LogLevel.ERROR, msg);
+        var msg = "数据库操作异常, " + causeMessage(ex);
+        var requestId = logger(LogLevel.ERROR, msg);
 
+        printStack(requestId, ex);
         return ReplyHelper.error(requestId);
     }
 
@@ -258,9 +259,10 @@ public class GlobalExceptionHandler implements ResponseBodyAdvice<Object> {
      */
     @ExceptionHandler(SQLSyntaxErrorException.class)
     public Reply handleSqlSyntaxErrorException(SQLSyntaxErrorException ex) {
-        String msg = "数据库操作异常, " + ex.getCause().getMessage();
-        String requestId = logger(LogLevel.ERROR, msg);
+        var msg = "数据库操作异常, " + causeMessage(ex);
+        var requestId = logger(LogLevel.ERROR, msg);
 
+        printStack(requestId, ex);
         return ReplyHelper.error(requestId);
     }
 
@@ -272,10 +274,10 @@ public class GlobalExceptionHandler implements ResponseBodyAdvice<Object> {
      */
     @ExceptionHandler(NullPointerException.class)
     public Reply handleNullPointerException(NullPointerException ex) {
-        String msg = "空指针异常, " + ex.getMessage();
-        String requestId = logger(LogLevel.ERROR, msg);
-        printStack(requestId, ex);
+        var msg = "空指针异常, " + ex.getMessage();
+        var requestId = logger(LogLevel.ERROR, msg);
 
+        printStack(requestId, ex);
         return ReplyHelper.error(requestId);
     }
 
@@ -287,10 +289,10 @@ public class GlobalExceptionHandler implements ResponseBodyAdvice<Object> {
      */
     @ExceptionHandler(DateTimeParseException.class)
     public Reply handleUnexpectedTypeException(DateTimeParseException ex) {
-        String msg = "时间/日期格式错误, " + ex.getMessage();
-        String requestId = logger(LogLevel.ERROR, msg);
-        printStack(requestId, ex);
+        var msg = "时间/日期格式错误, " + ex.getMessage();
+        var requestId = logger(LogLevel.ERROR, msg);
 
+        printStack(requestId, ex);
         return ReplyHelper.error(requestId, msg);
     }
 
@@ -302,10 +304,10 @@ public class GlobalExceptionHandler implements ResponseBodyAdvice<Object> {
      */
     @ExceptionHandler(AsyncRequestTimeoutException.class)
     public Reply handleAsyncRequestTimeoutException(AsyncRequestTimeoutException ex) {
-        String msg = "异步请求超时异常, " + ex.getMessage();
-        String requestId = logger(LogLevel.ERROR, msg);
-        printStack(requestId, ex);
+        var msg = "异步请求超时异常, " + ex.getMessage();
+        var requestId = logger(LogLevel.ERROR, msg);
 
+        printStack(requestId, ex);
         return ReplyHelper.error(requestId);
     }
 
@@ -317,10 +319,10 @@ public class GlobalExceptionHandler implements ResponseBodyAdvice<Object> {
      */
     @ExceptionHandler(RuntimeException.class)
     public Reply handleRuntimeException(RuntimeException ex) {
-        String msg = "运行时异常, " + ex.getMessage();
-        String requestId = logger(LogLevel.ERROR, msg);
-        printStack(requestId, ex);
+        var msg = "运行时异常, " + ex.getMessage();
+        var requestId = logger(LogLevel.ERROR, msg);
 
+        printStack(requestId, ex);
         return ReplyHelper.error(requestId);
     }
 
@@ -332,10 +334,10 @@ public class GlobalExceptionHandler implements ResponseBodyAdvice<Object> {
      */
     @ExceptionHandler(Exception.class)
     public Reply handleException(Exception ex) {
-        String msg = "服务器异常, " + ex.getMessage();
-        String requestId = logger(LogLevel.ERROR, msg);
-        printStack(requestId, ex);
+        var msg = "服务器异常, " + ex.getMessage();
+        var requestId = logger(LogLevel.ERROR, msg);
 
+        printStack(requestId, ex);
         return ReplyHelper.error(requestId);
     }
 
@@ -347,16 +349,16 @@ public class GlobalExceptionHandler implements ResponseBodyAdvice<Object> {
      * @return 请求ID
      */
     private String logger(LogLevel level, String message) {
-        ServletRequestAttributes requestAttributes = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
-        HttpServletRequest request = Objects.requireNonNull(requestAttributes).getRequest();
-        String requestId = request.getHeader("requestId");
+        var attrs = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
+        var requestId = attrs == null ? "-" : attrs.getRequest().getHeader("requestId");
+
         switch (level) {
             case ERROR -> LOGGER.error("requestId: {}. 错误信息: {}", requestId, message);
             case WARN -> LOGGER.warn("requestId: {}. 警告信息: {}", requestId, message);
             default -> LOGGER.info("requestId: {}. 日志信息: {}", requestId, message);
         }
 
-        return requestId;
+        return requestId == null ? "-" : requestId;
     }
 
     /**
@@ -366,7 +368,7 @@ public class GlobalExceptionHandler implements ResponseBodyAdvice<Object> {
      * @param ex        Exception
      */
     private void printStack(String requestId, Exception ex) {
-        String stackTrace = Json.toJson(ex.getStackTrace());
+        var stackTrace = Json.toJson(ex.getStackTrace());
         LOGGER.error("requestId, {}. 异常堆栈, {}", requestId, stackTrace);
     }
 
@@ -404,5 +406,16 @@ public class GlobalExceptionHandler implements ResponseBodyAdvice<Object> {
         }
 
         return ReplyHelper.success(object);
+    }
+
+    /**
+     * 获取异常原因
+     *
+     * @param ex Throwable
+     * @return String
+     */
+    private static String causeMessage(Throwable ex) {
+        var cause = ex.getCause();
+        return (cause != null && cause.getMessage() != null) ? cause.getMessage() : ex.getMessage();
     }
 }

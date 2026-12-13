@@ -124,7 +124,7 @@ public class LoginDto extends BaseXo {
     }
 
     public Boolean getReplace() {
-        return replace;
+        return replace != null && replace;
     }
 
     public void setReplace(Boolean replace) {

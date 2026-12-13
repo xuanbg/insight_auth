@@ -35,11 +35,12 @@ public interface AuthMapper {
     @Select("""
             select id, type, code, name, account, mobile, email, nickname, union_id, open_id, password, pay_password, head_img, builtin, invalid
             from ibu_user
-            where account = #{key}
+            where invalid = 0
+              and (account = #{key}
               or mobile = #{key}
               or email = #{key}
-              or union_id = #{key}
-            order by id
+              or union_id = #{key})
+            order by (account = #{key}) desc, (mobile  = #{key}) desc, (email   = #{key}) desc, (union_id = #{key}) desc, id
             limit 1;
             """)
     User getUser(String key);
@@ -216,17 +217,21 @@ public interface AuthMapper {
      */
     @Select("""
             <script>
-            select substring_index(substring_index(f.auth_codes, ',', h.help_topic_id + 1), ',', - 1) as auth_code
+            with recursive seq as (select 0 as n
+                                   union all
+                                   select n + 1
+                                   from seq where n < 63)
+            select substring_index(substring_index(f.auth_codes, ',', s.n + 1), ',', -1) as auth_code
             from ibs_function f
               join ibs_navigator n on n.id = f.nav_id and n.app_id = #{appId}
               join ibr_role_permit p on p.function_id = f.id
               join ibv_user_roles r on r.role_id = p.role_id
                 and r.user_id = #{userId}
-                <if test = 'tenantId != null'>and r.tenant_id = #{tenantId}</if>
-                <if test = 'tenantId == null'>and r.tenant_id is null</if>
-              join mysql.help_topic h on h.help_topic_id &lt; (length(f.auth_codes) - length(replace(f.auth_codes, ',', '')) + 1)
+                <if test='tenantId != null'>and r.tenant_id = #{tenantId}</if>
+                <if test='tenantId == null'>and r.tenant_id is null</if>
+              join seq s on s.n < (length(f.auth_codes) - length(replace(f.auth_codes, ',', '')) + 1)
             group by n.app_id, f.nav_id, auth_code
-            having min(p.permit) > 0;
+            having min(p.permit) > 0
             </script>
             """)
     List<String> getAuthInfos(TokenKey key);

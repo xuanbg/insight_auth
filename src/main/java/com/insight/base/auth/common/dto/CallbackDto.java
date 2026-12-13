@@ -1,7 +1,7 @@
 package com.insight.base.auth.common.dto;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import com.insight.utils.encrypt.AesUtil;
+import com.insight.base.auth.common.util.AesUtil;
 import com.insight.utils.pojo.base.BaseXo;
 
 /**

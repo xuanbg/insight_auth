@@ -76,7 +76,11 @@ public class AuthServiceImpl implements AuthService {
         var account = dto.getAccount();
         var userId = core.getUserId(account);
         if (userId == null) {
-            if (dto.getType() == 1 && autoReg) {
+            if (dto.getType() == 1 && !account.matches("^1[0-9]{10}")) {
+                throw new BusinessException("请使用正确的手机号");
+            }
+
+            if (autoReg) {
                 var user = new User();
                 user.setName(account);
                 user.setAccount(account);
@@ -173,6 +177,10 @@ public class AuthServiceImpl implements AuthService {
     public Reply generateToken(LoginDto login) {
         var account = login.getAccount();
         var userId = core.getUserId(account);
+        if (userId == null) {
+            throw new BusinessException("账号或密码错误! 如遗忘密码，请重置密码");
+        }
+
         var key = "User:" + userId;
         var failureCount = core.checkFailureCount(userId);
 
@@ -318,7 +326,7 @@ public class AuthServiceImpl implements AuthService {
             user.setMobile(mobile);
             user.setUnionId(unionId);
             user.setHeadImg(weChatUser.getHeadimgurl());
-            core.addUser(user);
+            userId = core.addUser(user);
         } else {
             throw new BusinessException("用户不存在,请联系管理员创建用户");
         }
@@ -351,6 +359,11 @@ public class AuthServiceImpl implements AuthService {
         }
 
         var token = StringOps.get(tokenKey.getKey(), TokenData.class);
+        if (token == null) {
+            throw new BusinessException(427, "授权已过期，请重新扫码");
+        }
+
+        KeyOps.delete(key);
         login.setTenantId(token.getTenantId());
 
         var dto = core.creatorToken(login, tokenKey.getUserId());

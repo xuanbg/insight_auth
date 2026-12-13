@@ -4,6 +4,7 @@ import com.insight.base.auth.common.dto.CallbackDto;
 import com.insight.utils.EnvUtil;
 import com.insight.utils.Json;
 import com.insight.utils.Util;
+import com.insight.utils.common.ContextHolder;
 import com.insight.utils.http.HttpClient;
 import com.insight.utils.pojo.base.BusinessException;
 import com.insight.utils.redis.HashOps;
@@ -17,16 +18,15 @@ import java.util.TreeMap;
  * @remark 学科网Auth模块通用工具类
  */
 public class AuthUtil {
-    private static final String appKey;
-    private static final String appSecret;
-    private static final String authUrl;
-    private static final String redirectUri;
 
-    static {
-        appKey = EnvUtil.getValue("xkw.appKey");
-        appSecret = EnvUtil.getValue("xkw.appSecret");
-        authUrl = EnvUtil.getValue("xkw.authUrl");
-        redirectUri = EnvUtil.getValue("xkw.redirectUri");
+    /**
+     * 读取学科网相关配置
+     *
+     * @param key 配置Key
+     * @return 配置值
+     */
+    private static String getEnv(String key) {
+        return ContextHolder.getContext().getBean(EnvUtil.class).getValue(key);
     }
 
     /**
@@ -38,7 +38,7 @@ public class AuthUtil {
     public static String getZjseUrl(CallbackDto dto) {
         var params = new TreeMap<String, Object>();
         params.put("_m", "https://bk.huixue-bao.com");
-        params.put("_n", redirectUri);
+        params.put("_n", getEnv("xkw.redirectUri"));
         params.put("_callbackmode", 1);
         params.put("_pmm", 1);
         params.put("_openid", dto.getAuthId());
@@ -64,15 +64,15 @@ public class AuthUtil {
      * @return 授权URL
      */
     public static String getAuthUrl(CallbackDto dto) {
-        dto.setAppSecret(appSecret);
-        var redirectUrl = redirectUri + "?service=" + dto.getService();
+        dto.setAppSecret(getEnv("xkw.appSecret"));
+        var redirectUrl = getEnv("xkw.redirectUri") + "?service=" + dto.getService();
         var subjectId = dto.getSubjectId();
         if (subjectId != null){
             redirectUrl += "&subject_id=" + subjectId;
         }
 
         var params = new TreeMap<String, Object>();
-        params.put("client_id", appKey);
+        params.put("client_id", getEnv("xkw.appKey"));
         params.put("extra", dto.getExtra());
         params.put("open_id", dto.getOpenId());
         params.put("redirect_uri", redirectUrl);
@@ -82,7 +82,7 @@ public class AuthUtil {
         var signature = generateSignature(params);
         params.put("signature", signature);
 
-        var url = authUrl + "/oauth2/authorize";
+        var url = getEnv("xkw.authUrl") + "/oauth2/authorize";
         return HttpClient.buildUrl(url, params);
     }
 
@@ -105,14 +105,14 @@ public class AuthUtil {
      */
     private static String getAccessToken(String code) {
         var params = new TreeMap<String, Object>();
-        params.put("client_id", appKey);
+        params.put("client_id", getEnv("xkw.appKey"));
         params.put("code", code);
-        params.put("redirect_uri", redirectUri);
+        params.put("redirect_uri", getEnv("xkw.redirectUri"));
 
         var signature = generateSignature(params);
         params.put("signature", signature);
 
-        var url = HttpClient.buildUrl(authUrl + "/oauth2/accessToken", params);
+        var url = HttpClient.buildUrl(getEnv("xkw.authUrl") + "/oauth2/accessToken", params);
         var data = HttpClient.get(url);
 
         var token = Json.toBean(data, AccessToken.class);
@@ -132,7 +132,7 @@ public class AuthUtil {
      * @return OpenId
      */
     private static String getProfile(String token) {
-        var url = authUrl + "/oauth2/profile?access_token=" + token;
+        var url = getEnv("xkw.authUrl") + "/oauth2/profile?access_token=" + token;
         var data = HttpClient.get(url);
 
         var profile = Json.toBean(data, Profile.class);
@@ -157,7 +157,7 @@ public class AuthUtil {
             sb.append(entry.getValue());
         }
 
-        sb.append(appSecret);
+        sb.append(getEnv("xkw.appSecret"));
         return Util.md5(sb.toString());
     }
 }

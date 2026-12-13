@@ -12,11 +12,10 @@ import com.insight.utils.pojo.auth.TokenKey;
 import com.insight.utils.pojo.base.BusinessException;
 import com.insight.utils.pojo.message.SmsCode;
 import com.insight.utils.pojo.user.User;
+import com.insight.utils.pojo.user.UserBase;
 import com.insight.utils.pojo.wechat.WechatUser;
-import com.insight.utils.redis.HashOps;
-import com.insight.utils.redis.KeyOps;
-import com.insight.utils.redis.SetOps;
-import com.insight.utils.redis.StringOps;
+import com.insight.utils.redis.*;
+import org.springframework.amqp.rabbit.connection.CorrelationData;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -25,6 +24,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Objects;
+import java.util.concurrent.TimeUnit;
 
 
 /**
@@ -34,9 +34,11 @@ import java.util.Objects;
  */
 @Component
 public class Core {
+    private final LockHandler lockHandler;
     private final SnowflakeCreator creator;
     private final AuthMapper mapper;
     private final MessageClient client;
+    private final RabbitClient rabbit;
 
     /**
      * RSA私钥
@@ -61,14 +63,18 @@ public class Core {
     /**
      * 构造函数
      *
-     * @param creator 雪花算法ID生成器
-     * @param mapper  AuthMapper
-     * @param client  MessageClient
+     * @param lockHandler 分布式锁
+     * @param creator     雪花算法ID生成器
+     * @param mapper      AuthMapper
+     * @param client      MessageClient
+     * @param rabbit      RabbitClient
      */
-    public Core(SnowflakeCreator creator, AuthMapper mapper, MessageClient client) {
+    public Core(LockHandler lockHandler, SnowflakeCreator creator, AuthMapper mapper, MessageClient client, RabbitClient rabbit) {
+        this.lockHandler = lockHandler;
         this.creator = creator;
         this.mapper = mapper;
         this.client = client;
+        this.rabbit = rabbit;
     }
 
     /**
@@ -83,7 +89,8 @@ public class Core {
             return Long.valueOf(value);
         }
 
-        synchronized (this) {
+        var lockParam = new LockParam("Lock:ID:" + account);
+        if (lockHandler.tryLock(lockParam)) {
             value = StringOps.get("ID:" + account);
             if (Util.isNotEmpty(value)) {
                 return Long.valueOf(value);
@@ -118,7 +125,10 @@ public class Core {
             var key = "User:" + userId;
             HashOps.putAll(key, user);
             HashOps.put(key, "FailureCount", 0);
+            lockHandler.releaseLock(lockParam);
             return userId;
+        } else {
+            throw new BusinessException("获取用户ID过于频繁，请稍后再试");
         }
     }
 
@@ -143,14 +153,23 @@ public class Core {
      * @return Code
      */
     public String getSmsCode(Long userId, String mobile) {
-        var smsCode = Util.randomString(SMS_CODE_LENGTH);
+        var limitKey = "SmsLimit:" + mobile;
+        if (!StringOps.setIfAbsent(limitKey, "1", 60)) {
+            throw new BusinessException("验证码发送过于频繁，请稍后再试");
+        }
 
+        var smsCode = Util.randomString(SMS_CODE_LENGTH);
         var sms = new SmsCode();
         sms.setChannel(smsChannel);
         sms.setType(1);
         sms.setMobile(mobile);
         sms.setCode(smsCode);
-        client.sendSmsCode(sms);
+
+        var reply = client.sendSmsCode(sms);
+        if (reply == null || !reply.getSuccess()) {
+            KeyOps.delete(limitKey);
+            throw new BusinessException("短信发送失败，请稍后再试");
+        }
 
         var key = Util.md5(mobile + Util.md5(smsCode));
         return generateCode(userId, key, SMS_CODE_LEFT);
@@ -213,7 +232,8 @@ public class Core {
                     throw new BusinessException("应用未授权, 请先为租户授权此应用");
                 }
 
-                if (LocalDate.now().isAfter(tenant.getExpireDate())) {
+                var expireDate = tenant.getExpireDate();
+                if (expireDate != null && LocalDate.now().isAfter(expireDate)) {
                     throw new BusinessException("应用授权已过期,请续租");
                 }
             }
@@ -244,7 +264,7 @@ public class Core {
         }
 
         // 加载用户信息并验证用户类型是否与应用匹配
-        var userInfo = getUser(key.getUserId());
+        var userInfo = getUser(key.getUserId()).convert(UserBase.class);
         if (app.getLimitType() != null && !Objects.equals(app.getLimitType(), userInfo.getType())) {
             throw new BusinessException("当前用户与应用不匹配，请使用正确的用户进行登录");
         }
@@ -364,18 +384,27 @@ public class Core {
      * @param userId 用户ID
      */
     public Integer checkFailureCount(Long userId) {
+        if (userId == null) {
+            return 0;
+        }
+
         var key = "User:" + userId;
-        var failureCount = 0;
-        var count = HashOps.get(key, "FailureCount");
-        if (count != null) {
-            failureCount = Integer.parseInt(count);
+        var failureCount = HashOps.get(key, "FailureCount", Integer.class);
+        if (failureCount == null) {
+            failureCount = 0;
         }
 
         if (failureCount < 5) {
             return failureCount;
         }
 
-        var lastFailureTime = LocalDateTime.parse(HashOps.get(key, "LastFailureTime"), DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+        var last = HashOps.get(key, "LastFailureTime");
+        if (last == null) {
+            HashOps.delete(key, "FailureCount");
+            return 0;
+        }
+
+        var lastFailureTime = LocalDateTime.parse(last, DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
         var resetTime = lastFailureTime.plusMinutes(10);
         if (LocalDateTime.now().isBefore(resetTime)) {
             var time = DateTime.getRemainSeconds(resetTime) / 60 + 1;
@@ -485,7 +514,19 @@ public class Core {
         HashOps.putAll(key, user);
         HashOps.put(key, "FailureCount", 0);
 
-        RabbitClient.addUser(user);
+        var correlation = new CorrelationData(userId.toString());
+        rabbit.addUser(user);
+        try {
+            var confirm = correlation.getFuture().get(3, TimeUnit.SECONDS);
+            if (!confirm.ack()) {
+                throw new BusinessException("用户创建失败，请重试");
+            }
+        } catch (Exception e) {
+            KeyOps.delete("User:" + userId);          // 回滚缓存
+            KeyOps.delete("ID:" + user.getMobile());
+            throw new BusinessException("用户创建失败，请重试");
+        }
+
         return userId;
     }
 
