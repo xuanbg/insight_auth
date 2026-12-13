@@ -169,10 +169,15 @@ public class Core {
         sms.setMobile(mobile);
         sms.setCode(smsCode);
 
-        var reply = client.sendSmsCode(sms);
-        if (reply == null || !reply.getSuccess()) {
+        try {
+            var reply = client.sendSmsCode(sms);
+            if (reply == null || !reply.getSuccess()) {
+                KeyOps.delete(limitKey);
+                throw new BusinessException("短信发送失败，请稍后再试");
+            }
+        } catch (Exception e) {
             KeyOps.delete(limitKey);
-            throw new BusinessException("短信发送失败，请稍后再试");
+            throw new BusinessException("短信发送失败，请稍后再试" + e.getMessage());
         }
 
         var key = Util.md5(mobile + Util.md5(smsCode));
@@ -224,22 +229,24 @@ public class Core {
                 throw new BusinessException("应用未授权, 请先为租户授权此应用");
             }
 
-            // 自动登录到唯一租户
-            if (key.getTenantId() == null && tenants.size() == 1) {
-                key.setTenantId(tenants.get(0).getId());
+            if (key.getTenantId() == null) {
+                if (tenants.size() == 1) {
+                    // 自动登录到唯一租户
+                    key.setTenantId(tenants.get(0).getId());
+                } else if (tenants.size() > 1) {
+                    throw new BusinessException(426, "用户组织不唯一，请选择要登录的组织");
+                }
             }
 
             // 验证租户的应用授权是否在租期内
-            if (key.getTenantId() != null) {
-                var tenant = tenants.stream().filter(i -> i.equals(key.getTenantId())).findFirst().orElse(null);
-                if (tenant == null) {
-                    throw new BusinessException("应用未授权, 请先为租户授权此应用");
-                }
+            var tenant = tenants.stream().filter(i -> i.equals(key.getTenantId())).findFirst().orElse(null);
+            if (tenant == null) {
+                throw new BusinessException("应用未授权, 请先为租户授权此应用");
+            }
 
-                var expireDate = tenant.getExpireDate();
-                if (expireDate != null && LocalDate.now().isAfter(expireDate)) {
-                    throw new BusinessException("应用授权已过期,请续租");
-                }
+            var expireDate = tenant.getExpireDate();
+            if (expireDate != null && LocalDate.now().isAfter(expireDate)) {
+                throw new BusinessException("应用授权已过期,请续租");
             }
         }
 
@@ -279,6 +286,8 @@ public class Core {
             var exist = StringOps.get(key.getKey(), TokenData.class);
             if (exist != null && (!app.getSigninOne() || exist.fingerprintIsMatch(fingerprint))) {
                 key.setSecret(exist.getSecret());
+            } else if (app.getSigninOne()) {
+                KeyOps.delete(key.getKey());
             }
         }
 

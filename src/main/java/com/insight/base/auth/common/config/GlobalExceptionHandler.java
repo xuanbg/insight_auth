@@ -134,7 +134,8 @@ public class GlobalExceptionHandler implements ResponseBodyAdvice<Object> {
         }
 
         var parameter = error.getField();
-        var msg = "参数绑定失败, " + parameter;
+        var detail = error.getDefaultMessage();
+        var msg = "参数绑定失败, " + parameter + (detail == null ? "" : ": " + detail);
         logger(LogLevel.WARN, msg);
 
         return ReplyHelper.invalidParam(msg);
@@ -157,7 +158,8 @@ public class GlobalExceptionHandler implements ResponseBodyAdvice<Object> {
         }
 
         var parameter = error.getField();
-        var msg = "参数绑定失败, " + parameter;
+        var detail = error.getDefaultMessage();
+        var msg = "参数绑定失败, " + parameter + (detail == null ? "" : ": " + detail);
         logger(LogLevel.WARN, msg);
 
         return ReplyHelper.invalidParam(msg);
