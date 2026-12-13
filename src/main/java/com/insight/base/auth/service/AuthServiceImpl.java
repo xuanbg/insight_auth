@@ -292,21 +292,31 @@ public class AuthServiceImpl implements AuthService {
      */
     @Override
     public Reply getTokenWithUserInfo(LoginDto login) {
+        if (Util.isEmpty(login.getCode())) {
+            throw new BusinessException("短信验证码不能为空");
+        }
+
         // 验证账号绑定的手机号
         var mobile = login.getAccount();
         var verifyKey = Util.md5(0 + mobile + login.getCode());
         core.verifySmsCode(verifyKey);
 
+        // 根据手机号获取用户
+        var userId = core.getUserId(mobile);
+
         // 从缓存读取微信用户信息
         var unionId = login.getUnionId();
+        var boundUserId = core.getUserId(unionId);
+        if (boundUserId != null && !boundUserId.equals(userId)) {
+            throw new BusinessException("该微信已绑定其他账号，请使用正确的微信登录");
+        }
+
         var key = "Wechat:" + unionId;
         var weChatUser = StringOps.get(key, WechatUser.class);
         if (weChatUser == null) {
             throw new BusinessException("微信授权已过期，请重新登录");
         }
 
-        // 根据手机号获取用户
-        var userId = core.getUserId(mobile);
         var user = new User();
         if (userId != null) {
             user = core.getUser(userId);
@@ -342,6 +352,7 @@ public class AuthServiceImpl implements AuthService {
             HashOps.put(key, "headImg", weChatUser.getHeadimgurl());
         }
 
+        KeyOps.delete("Wechat:" + unionId);
         var token = core.creatorToken(login, userId);
         return ReplyHelper.created(token);
     }

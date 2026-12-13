@@ -100,20 +100,20 @@ public class AuthController {
             return service.generateToken(login);
         }
 
-        // 微信授权登录
         if (Util.isNotEmpty(login.getWeChatAppId())) {
+            // 绑定手机号：unionId + account + 短信 code
+            if (Util.isNotEmpty(login.getUnionId()) && Util.isNotEmpty(login.getAccount())) {
+                return service.getTokenWithUserInfo(login);
+            }
+
+            // 授权登录：unionId + code
             if (Util.isNotEmpty(login.getCode())) {
                 return service.getTokenWithWeChat(login);
             }
 
-            if (Util.isNotEmpty(login.getUnionId())) {
-                if (Util.isNotEmpty(login.getAccount())) {
-                    return service.getTokenWithUserInfo(login);
-                }
-
-                if (login.getTenantId() != null) {
-                    return service.getTokenWithUnionId(login);
-                }
+            // 多租户选择后再登录
+            if (Util.isNotEmpty(login.getUnionId()) && login.getTenantId() != null) {
+                return service.getTokenWithUnionId(login);
             }
         }
 
