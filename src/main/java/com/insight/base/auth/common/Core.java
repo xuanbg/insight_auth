@@ -538,21 +538,29 @@ public class Core {
      */
     public User getUser(Long userId) {
         var key = "User:" + userId;
-        if (!KeyOps.hasKey(key)) {
+        if (KeyOps.hasKey(key)) {
+            var map = HashOps.entries(key);
+            var openIds = map.get("openIds");
+            if (openIds != null) {
+                map.put("openIds", Json.toList(openIds, OpenId.class));
+            }
+
+            var user = Json.toBean(map, User.class);
+            if (user.getInvalid()) {
+                throw new BusinessException("用户被禁止使用");
+            }
+
+            return user;
+        }
+
+        // 缓存缺失时回源数据库并回填
+        var user = mapper.getUserById(userId);
+        if (user == null || Boolean.TRUE.equals(user.getInvalid())) {
             throw new BusinessException("用户不存在");
         }
 
-        var map = HashOps.entries(key);
-        var openIds = map.get("openIds");
-        if (openIds != null) {
-            map.put("openIds", Json.toList(openIds, OpenId.class));
-        }
-
-        var user = Json.toBean(map, User.class);
-        if (user.getInvalid()) {
-            throw new BusinessException("用户被禁止使用");
-        }
-
+        HashOps.putAll(key, user);
+        HashOps.put(key, "FailureCount", 0);
         return user;
     }
 }

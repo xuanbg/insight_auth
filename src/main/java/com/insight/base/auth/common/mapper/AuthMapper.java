@@ -59,7 +59,9 @@ public interface AuthMapper {
                 and a.app_id = #{appId}
               join ibt_tenant_user r on r.tenant_id = t.id
                 and r.user_id = #{userId}
-                and r.invalid = 0;
+                and r.invalid = 0
+            where t.invalid = 0
+              and t.status = 1;
             """)
     List<TenantApp> getTenantApps(Long appId, Long userId);
 
