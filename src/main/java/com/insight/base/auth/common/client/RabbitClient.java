@@ -1,6 +1,7 @@
 package com.insight.base.auth.common.client;
 
 import com.insight.utils.pojo.user.User;
+import org.springframework.amqp.rabbit.connection.CorrelationData;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.stereotype.Component;
 
@@ -25,9 +26,10 @@ public class RabbitClient {
     /**
      * 发送用户数据到队列
      *
-     * @param data 用户DTO
+     * @param data        用户DTO
+     * @param correlation 关联数据
      */
-    public void addUser(User data) {
-        TEMPLATE.convertAndSend("amq.topic", "auth.addUser", data);
+    public void addUser(User data, CorrelationData correlation) {
+        TEMPLATE.convertAndSend("amq.topic", "auth.addUser", data, correlation);
     }
 }

@@ -515,15 +515,22 @@ public class Core {
         HashOps.put(key, "FailureCount", 0);
 
         var correlation = new CorrelationData(userId.toString());
-        rabbit.addUser(user);
         try {
+            rabbit.addUser(user, correlation);
             var confirm = correlation.getFuture().get(3, TimeUnit.SECONDS);
             if (!confirm.ack()) {
                 throw new BusinessException("用户创建失败，请重试");
             }
         } catch (Exception e) {
-            KeyOps.delete("User:" + userId);          // 回滚缓存
-            KeyOps.delete("ID:" + user.getMobile());
+            KeyOps.delete("User:" + userId);
+            if (Util.isNotEmpty(user.getMobile())) {
+                KeyOps.delete("ID:" + user.getMobile());
+            }
+
+            if (Util.isNotEmpty(user.getUnionId())) {
+                KeyOps.delete("ID:" + user.getUnionId());
+            }
+
             throw new BusinessException("用户创建失败，请重试");
         }
 
