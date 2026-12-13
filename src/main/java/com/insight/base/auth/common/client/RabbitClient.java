@@ -1,6 +1,5 @@
 package com.insight.base.auth.common.client;
 
-import com.insight.utils.common.ContextHolder;
 import com.insight.utils.pojo.user.User;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.stereotype.Component;
@@ -12,7 +11,16 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class RabbitClient {
-    private final RabbitTemplate TEMPLATE = ContextHolder.getContext().getBean(RabbitTemplate.class);
+    private final RabbitTemplate TEMPLATE;
+
+    /**
+     * 构造函数
+     *
+     * @param template 模板
+     */
+    public RabbitClient(RabbitTemplate template) {
+        TEMPLATE = template;
+    }
 
     /**
      * 发送用户数据到队列
