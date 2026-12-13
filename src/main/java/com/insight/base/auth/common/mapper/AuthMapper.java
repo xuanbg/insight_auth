@@ -222,7 +222,7 @@ public interface AuthMapper {
             with recursive seq as (select 0 as n
                                    union all
                                    select n + 1
-                                   from seq where n < 63)
+                                   from seq where n &lt; 63)
             select substring_index(substring_index(f.auth_codes, ',', s.n + 1), ',', -1) as auth_code
             from ibs_function f
               join ibs_navigator n on n.id = f.nav_id and n.app_id = #{appId}
@@ -231,7 +231,7 @@ public interface AuthMapper {
                 and r.user_id = #{userId}
                 <if test='tenantId != null'>and r.tenant_id = #{tenantId}</if>
                 <if test='tenantId == null'>and r.tenant_id is null</if>
-              join seq s on s.n < (length(f.auth_codes) - length(replace(f.auth_codes, ',', '')) + 1)
+              join seq s on s.n &lt; (length(f.auth_codes) - length(replace(f.auth_codes, ',', '')) + 1)
             group by n.app_id, f.nav_id, auth_code
             having min(p.permit) > 0
             </script>
