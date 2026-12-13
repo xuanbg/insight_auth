@@ -89,8 +89,12 @@ public class Core {
             return Long.valueOf(value);
         }
 
-        var lockParam = new LockParam("Lock:ID:" + account);
-        if (lockHandler.tryLock(lockParam)) {
+        var lockParam = new LockParam("User:" + account);
+        if (!lockHandler.tryLock(lockParam)) {
+            throw new BusinessException("获取用户ID过于频繁，请稍后再试");
+        }
+
+        try {
             value = StringOps.get("ID:" + account);
             if (Util.isNotEmpty(value)) {
                 return Long.valueOf(value);
@@ -125,10 +129,10 @@ public class Core {
             var key = "User:" + userId;
             HashOps.putAll(key, user);
             HashOps.put(key, "FailureCount", 0);
-            lockHandler.releaseLock(lockParam);
+
             return userId;
-        } else {
-            throw new BusinessException("获取用户ID过于频繁，请稍后再试");
+        } finally {
+            lockHandler.releaseLock(lockParam);
         }
     }
 
@@ -553,11 +557,13 @@ public class Core {
             }
 
             var user = Json.toBean(map, User.class);
-            if (user.getInvalid()) {
-                throw new BusinessException("用户被禁止使用");
-            }
+            if (user != null && user.getId() != null) {
+                if (user.getInvalid()) {
+                    throw new BusinessException("用户被禁止使用");
+                }
 
-            return user;
+                return user;
+            }
         }
 
         // 缓存缺失时回源数据库并回填

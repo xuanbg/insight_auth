@@ -155,7 +155,8 @@ public interface AuthMapper {
      * @param id 用户ID
      * @return 用户数据
      */
-    @Select("select  * from ibu_user where id = #{id};")
+    @Results({@Result(property = "openIds", column = "open_id", javaType = OpenId.class, typeHandler = ArrayTypeHandler.class)})
+    @Select("select * from ibu_user where id = #{id};")
     User getUserById(Long id);
 
     /**
