@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class RabbitClient {
-    private final RabbitTemplate TEMPLATE;
+    private final RabbitTemplate template;
 
     /**
      * 构造函数
@@ -20,7 +20,7 @@ public class RabbitClient {
      * @param template 模板
      */
     public RabbitClient(RabbitTemplate template) {
-        TEMPLATE = template;
+        this.template = template;
     }
 
     /**
@@ -30,6 +30,6 @@ public class RabbitClient {
      * @param correlation 关联数据
      */
     public void addUser(User data, CorrelationData correlation) {
-        TEMPLATE.convertAndSend("amq.topic", "auth.addUser", data, correlation);
+        template.convertAndSend("amq.topic", "auth.addUser", data, correlation);
     }
 }
